@@ -85,21 +85,19 @@ impl Policy for Solution {
 impl Solution {
     // job got sent to a worker so it takes a worker. budget is NOT counted here on purpose!!
     // the job is just sitting in the channel so why would it use budget. see on_start
-    pub(crate) fn on_dispatch(c: &mut Counters, _t: &Task) {
+
+    //Dispatch will now reserve the slot and the cost as well + the manaeger next fit check already sees jobs waiting
+    pub(crate) fn on_dispatch(c: &mut Counters, t: &Task) {
         c.workers_reserved += 1;
         c.dispatched += 1;
-        if c.workers_reserved > c.peak_workers {
-            c.peak_workers = c.workers_reserved;
-        }
+        c.cpu_reserved += t.cpu_cost;
+        c.peak_workers = c.peak_workers.max(c.workers_reserved);
+        c.peak_cpu = c.peak_cpu.max(c.cpu_reserved);
     }
 
     // ok NOW the job is actually running so NOW it uses budget. zero wasted budget
-    pub(crate) fn on_start(c: &mut Counters, t: &Task) {
+    pub(crate) fn on_start(c: &mut Counters, _t: &Task) {
         c.started += 1;
-        c.cpu_reserved += t.cpu_cost;
-        if c.cpu_reserved > c.peak_cpu {
-            c.peak_cpu = c.cpu_reserved;
-        }
     }
 
     // how many workers and how much budget are free. the min(100) is just so it cant
@@ -121,13 +119,16 @@ impl Solution {
 
     // every worker grabs the next job and runs it. while let is shorter than a loop
     // and the lock is only held for like a nanosecond while it grabs the job
-    pub(crate) fn run_worker(
+        pub(crate) fn run_worker(
         w: usize,
         rx: Arc<Mutex<mpsc::Receiver<WaitingTask>>>,
         p: Arc<Pool>,
     ) -> Vec<TaskRecord> {
         let mut v = Vec::new();
-        while let Ok(x) = rx.lock().unwrap().recv() {
+        loop {
+            // Lock only to take one job; the guard is dropped at the end of this
+            // statement, so other workers can take jobs while this one runs.
+            let Ok(x) = rx.lock().unwrap().recv() else { break };
             let t = x.task;
             let a = p.start_task(w, &t);
             t.run();
