@@ -9,6 +9,8 @@ use crate::engine::Pool;
 
 // my job manager!! first come first served, like the line at the store.
 // whoever came first goes first and nobody cuts. thats the fairest so its the best
+
+//well in this case i think there needs to be a level of priority to each job some might be more important and need to be in a priority list 
 #[derive(Default)]
 pub(crate) struct Solution {
     q: VecDeque<WaitingTask>,
