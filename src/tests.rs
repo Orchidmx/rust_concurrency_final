@@ -309,3 +309,76 @@ fn compare_solution_with_baseline() {
         100.0 * (baseline - candidate) / baseline
     );
 }
+
+
+
+//tests for each 3 fixes
+// Helper: true if two jobs were running at the same time.
+fn overlaps(a: &TaskRecord, b: &TaskRecord) -> bool {
+    a.start < b.finish && b.start < a.finish
+}
+
+// First fix>> only one worker ran at a time.
+// Run 8  jobs at once and check that at least two ran at the same time.
+#[test]
+fn workers_run_jobs_in_parallel() {
+    let r = run_tasks(tasks(8, 10), Duration::ZERO);
+    assert_eq!(r.counters.completed, 8);
+    let parallel = r
+        .tasks
+        .iter()
+        .enumerate()
+        .any(|(i, a)| r.tasks[i + 1..].iter().any(|b| overlaps(a, b)));
+    assert!(parallel, "no two jobs ever ran at the same time");
+}
+
+// Second fix the budget went over 100.
+// Run 10 expensive jobs (cost 35) and, every time a job starts,
+// add up the cost of all jobs running right then. It must stay less thjan 100.
+// This uses the real start/finish times not the counters so it can't be fooled.
+#[test]
+fn running_jobs_never_exceed_budget() {
+    let r = run_tasks(tasks(10, 35), Duration::ZERO);
+    assert_eq!(r.counters.completed, 10);
+    for a in &r.tasks {
+        let in_use: u32 = r
+            .tasks
+            .iter()
+            .filter(|b| b.start <= a.start && a.start < b.finish)
+            .map(|b| b.cpu_cost)
+            .sum();
+        assert!(in_use <= CPU_BUDGET, "{in_use} budget in use when task {} started", a.id);
+    }
+}
+
+// Third fix>> the manager quit during a quiet pause.
+// Two jobs arrive right away, the third arrives 150 ms later.
+// All three must finish.
+#[test]
+fn manager_survives_a_quiet_pause() {
+    let arrivals = vec![Duration::ZERO, Duration::ZERO, Duration::from_millis(150)];
+    let r = run_tasks_at(tasks(3, 10), arrivals);
+    assert_eq!(r.counters.completed, 3);
+}
+
+// My approach>>>> if the oldest job doesn't fit, send a smaller one that does.
+// Waiting: job 1 (cost 35) then job 2 (cost 10). Only 30 budget is free.
+#[test]
+fn policy_dispatches_a_job_that_fits_behind_one_that_does_not() {
+    let mut policy = Solution::default();
+    for (id, cpu_cost, kind) in [(1, 35, TaskKind::Cpu), (2, 10, TaskKind::Io)] {
+        policy.push(WaitingTask {
+            task: Task { id, kind, duration_ms: 20, cpu_cost },
+            arrived_at: Duration::ZERO,
+        });
+    }
+    let free = Capacity { slots: 1, budget: 30 };
+
+    // Job 2 fits, so it should go first instead of waiting behind job 1.
+    let job = policy.pop(free, Duration::ZERO).expect("a job that fits should be dispatched");
+    assert_eq!(job.task.id, 2);
+    assert_eq!(policy.len(), 1);
+
+    // Only job 1 is left and it still doesn't fit, so the policy should wait.
+    assert!(policy.pop(free, Duration::ZERO).is_none());
+}

@@ -110,3 +110,19 @@ Same 1000 jobs | baseline 38.111 s | solution 38.102 s | time saved +0.02%
 
 ## 2.3 Followup
 I then hit another consulation point and asked gemini to judge my results and suggested 500ms threshold I can just change Starve_after value duration
+
+500ms first trial 
+Same 1000 jobs | baseline 40.090 s | solution 40.122 s | time saved -0.08%
+500ms second trial
+Same 1000 jobs | baseline 39.127 s | solution 39.055 s | time saved +0.18%
+500ms third trial
+Same 1000 jobs | baseline 42.165 s | solution 42.199 s | time saved -0.08%
+
+
+Setting the hold for starving mode to false actually was detrimental to our results and gave me -3 + every case so I decided not to include them
+The best result sat at 200ms it gave me no negative performance
+
+Upon that consultation I also got assistance with my testcases for the changes my approach brought, those were sent to tests.rs, bnasically each checks for the three fixes that were applied. Even in class maketests were kind of a difficult part of the class to complete, especially it feels like reverse logic and im not proficcient at Rust therefore I did receive the strongest AI push in this section I would say its the most AI generated.
+
+adding those 3 specific test cases made the amount of total test cases pass
+test result: ok. 21 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.18s
