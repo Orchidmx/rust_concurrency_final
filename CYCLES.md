@@ -93,3 +93,20 @@ Gemini was able to provide me the structure of the syntax since the junior dev's
 ## Jobs stop running after a pause
 
 This is the last issue that people complain about the maanager at this state quits when everything had arrived but jobs KEEP coming in,from nothing waiting in the code the should stop function must also consider when the producer has given the signal
+
+
+## Trials of runtime
+I will now be doing trials to compare the runtime speed alongside the baseline
+
+First Trial
+Same 1000 jobs | baseline 43.014 s | solution 42.968 s | time saved +0.11%
+
+Second Trial
+Same 1000 jobs | baseline 43.184 s | solution 43.182 s | time saved +0.01%
+
+Third Trial
+Same 1000 jobs | baseline 38.111 s | solution 38.102 s | time saved +0.02%
+
+
+## 2.3 Followup
+I then hit another consulation point and asked gemini to judge my results and suggested 500ms threshold I can just change Starve_after value duration
