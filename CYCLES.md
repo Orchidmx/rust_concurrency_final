@@ -126,3 +126,87 @@ Upon that consultation I also got assistance with my testcases for the changes m
 
 adding those 3 specific test cases made the amount of total test cases pass
 test result: ok. 21 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+
+
+
+## STEP 3 DISCLOSURE
+
+Honestly the groupchat I made was getting frustrated, some had time earlier in the week some didnt I myself had a lot of commitment with Senior Design but some students had good insights Thomas had better performance than my program
+### Thomas STEP 2:
+Attempt: I started by looking at why multiple workers were not able to run jobs at the same time.
+
+Consultation: With the help of ChatGPT, I understood that the mutex was being held while a worker was processing a job, which prevented other workers from receiving jobs.
+
+Implementation: I changed the code so the mutex releases before the worker starts processing the job. This allowed multiple workers to run at the same time.
+
+Cycle 2: Fixing Budget Reservation
+Attempt: I worked on figuring out why the program was going over the budget limit of 100.
+
+Consultation: I learned that the budget was being reserved when a job started instead of when it was dispatched.
+
+Implementation: I changed the budget reservation so the budget is counted as soon as a job is dispatched. This helped prevent the program from exceeding the budget limit.
+
+Cycle 3: Fixing Early Shutdown
+Attempt: I looked at why the scheduler was stopping even though more jobs were still coming.
+
+Consultation: I understood that an empty queue does not always mean that all the jobs have arrived.
+
+Implementation: I changed the stopping condition so the scheduler waits until the producer is finished and the queue is empty before stopping. After fixing these three bugs, all 17 active original tests passed.
+
+Cycle 4: Improving Scheduling
+Attempt: I changed the pop function from FIFO scheduling to first-fit scheduling. Instead of waiting for the first job in the queue, the scheduler looks for another job that fits the available capacity. However, my first benchmark showed that this method was slower than Baseline.
+
+Consultation: After reviewing the results with ChatGPT, I noticed that smaller IO jobs were using the available budget and leaving a lot of CPU jobs waiting toward the end. I tried prioritizing CPU jobs and then prioritizing longer CPU jobs, but both methods were still slower than Baseline in the benchmarks.
+
+Implementation: I changed the pop function again to prioritize longer CPU jobs and reserve budget space for expensive jobs when needed. This allowed CPU jobs to start sooner instead of constantly being delayed by smaller jobs. My final benchmark showed an improvement of 5.65%.
+
+Performance Experiments
+Method	Baseline	Solution	Time Saved
+First fit	42.946s	44.963s	-4.70%
+CPU priority	40.465s	41.909s	-3.57%
+Longest CPU jobs first	41.557s	43.661s	-5.06%
+Reserved CPU capacity	38.324s	36.159s	+5.65%
+The first three methods were slower than Baseline. My final method showed an improvement of 5.65%. Each comparison used matching workloads, but the workloads varied between experiments.
+
+Cycle 5: Testing My Solution
+Attempt: I wanted to make sure my changes worked correctly and did not cause any new problems.
+
+Consultation: I reviewed what needed to be tested, including worker concurrency, budget reservation, scheduling, and making sure all jobs completed correctly.
+
+Implementation: I added five of my own tests without changing the original client tests. After running all the tests with my final solution, I got 22 passed and 0 failed.
+
+### Pedro's Approach
+. Engagement
+--Attempt 1-- I tried checking the Rust and Cargo versions as well as trying to run the tests in my Codespace but ran into issues as they resulted in "command not found" errors.
+
+--Consult 1-- I quickly asked ChatGPT to find what I need to install for my extensions since I usually install extensions for java and dart projects.
+
+--Implement 1--
+
+I then set up my Codespace to able to get the rust program working.
+
+--Attempt 2-- I ran cargo test --all-targets before making any changes to the original code.
+
+Test Results: 10 Passed, 7 failed, 1 ignored.
+
+--Attempt 3-- I ran cargo run --release to see how long the original program takes to complete all 1,000 jobs.
+
+The results were:
+
+Completed jobs: 1000/1000 Total completion time: 201.01 seconds Average wait time: 89342.03 ms Average turnaround time: 89542.94 ms Peak reserved slots: 8/8 Peak budget: 35/100 Final reserved slots: 0 Final budget: 0
+
+Although the jobs were able to complete, the program did take a while to finish and only reached a peak budget of 35 our of 100.
+
+--Attempt 4-- I tried running the comparison tests to see how the current solution performs against the baseline. However, the test was ignored and did not run.
+
+-- Consultation 2-- I asked ChatGPT about the results from the tests and it did confirm that the jobs are executing one at a time instead of concurrently resulting in the long run time.
+
+It also helped me run the comparison test by using --ignored flag
+
+--Implementation 2-- I ran the comparison test cargo test --release compare_solution_with_baseline -- --ignored --nocapture
+
+The results: Baseline: 211.193 seconds Solution: 211.181 seconds Time saved: 0.01% Test result: Passed
+
+The results show that the current solution is barely any faster than the baseline.
+
