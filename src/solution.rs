@@ -4,31 +4,76 @@ use std::time::Duration;
 
 use crate::client::policy::{Capacity, Policy, WaitingTask};
 use crate::client::recording::{Counters, TaskRecord};
-use crate::client::workload::{NUM_WORKERS, Task};
+use crate::client::workload::{CPU_BUDGET, NUM_WORKERS, Task, TaskKind}; //switch workload
 use crate::engine::Pool;
 
 // my job manager!! first come first served, like the line at the store.
 // whoever came first goes first and nobody cuts. thats the fairest so its the best
 
 //well in this case i think there needs to be a level of priority to each job some might be more important and need to be in a priority list 
+/// How long a job may wait before it gets top priority (anti-starvation). Tune: 100 / 200 / 500 ms.
+const STARVE_AFTER: Duration = Duration::from_millis(200);
+/// When this many Cpu jobs are waiting, allow 2 Cpu jobs at once instead of 1.
+const CPU_BACKLOG: usize = 4;
+/// If the starving job doesn't fit, hold everything back until it does (true),
+/// or keep dispatching other jobs that fit (false).
+const HOLD_FOR_STARVING: bool = true;
+
+/// Keeps waiting jobs in arrival order; picks a job that fits instead of
+/// blocking behind the oldest one, while balancing Cpu and Io jobs.
 #[derive(Default)]
 pub(crate) struct Solution {
     q: VecDeque<WaitingTask>,
 }
 
-impl Policy for Solution {
-    fn push(&mut self, j: WaitingTask) {
-        self.q.push_back(j); // new jobs go to the back of the line
+impl Solution {
+    /// Cpu jobs currently holding resources, worked out from `free`:
+    /// c + i = used slots and 35c + 10i = used budget, so c = (budget - 10*slots) / 25.
+    fn cpu_running(free: Capacity) -> usize {
+        let used_slots = NUM_WORKERS.saturating_sub(free.slots) as u32;
+        let used_budget = CPU_BUDGET.saturating_sub(free.budget);
+        (used_budget.saturating_sub(10 * used_slots) / 25) as usize
     }
 
-    fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
-        if self.q.is_empty() {
-            return None;
+    /// Index of the oldest waiting job that fits and matches `want`.
+    fn first_fit(&self, free: Capacity, want: impl Fn(&WaitingTask) -> bool) -> Option<usize> {
+        self.q.iter().position(|j| free.fits(j) && want(j))
+    }
+}
+
+impl Policy for Solution {
+    fn push(&mut self, job: WaitingTask) {
+        // Arrival order is kept, so the front is always the oldest waiting job.
+        self.q.push_back(job);
+    }
+
+    fn pop(&mut self, free: Capacity, now: Duration) -> Option<WaitingTask> {
+        let oldest = self.q.front()?;
+
+        // 1. Starvation check: a job that waited too long goes first.
+        if now.saturating_sub(oldest.arrived_at) >= STARVE_AFTER {
+            if free.fits(oldest) {
+                return self.q.pop_front();
+            }
+            if HOLD_FOR_STARVING {
+                // Something must be running (every job fits an idle system),
+                // so a finish will wake the manager and free room for it.
+                return None;
+            }
         }
-        if f.fits(&self.q[0]) {
-            return self.q.pop_front();
-        }
-        None // front job doesnt fit so everybody waits. NO CUTTING
+
+        // 2. Cpu/Io balance: how many Cpu jobs may hold resources at once.
+        let cpu_waiting = self.q.iter().filter(|j| j.task.kind == TaskKind::Cpu).count();
+        let max_cpu = if cpu_waiting >= CPU_BACKLOG { 2 } else { 1 };
+        let prefer_cpu = Self::cpu_running(free) < max_cpu;
+
+        // Preferred kind first; otherwise anything that fits rather than idle.
+        let index = self
+            .first_fit(free, |j| (j.task.kind == TaskKind::Cpu) == prefer_cpu)
+            .or_else(|| self.first_fit(free, |_| true))?;
+
+        // 3. Nothing fits -> the `?` above returned None.
+        self.q.remove(index)
     }
 
     fn len(&self) -> usize {
