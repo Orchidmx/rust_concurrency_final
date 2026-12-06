@@ -84,4 +84,12 @@ Both kinds take about 200 ms on average, so more jobs running at once = faster f
 
 
 
-    So next step is to fix "the budget goes over 100 when lots of jobs show up" not gonna lie following up on my approach I did get stuck here and have to ask AI(Google Gemini latest model) for assistance to implement a 
+So next step is to fix "the budget goes over 100 when lots of jobs show up" not gonna lie following up on my approach I did get stuck here and have to ask AI(Google Gemini latest model) for assistance to implement a 
+
+
+## Budget Problem
+Gemini was able to provide me the structure of the syntax since the junior dev's code only was counting a job cost when the thread actually startd it not when the manager "dispatched". During this approach now the fic makes it so each job reserves its budget when the manager sends now it wont go over the 100 max.
+
+## Jobs stop running after a pause
+
+This is the last issue that people complain about the maanager at this state quits when everything had arrived but jobs KEEP coming in,from nothing waiting in the code the should stop function must also consider when the producer has given the signal
